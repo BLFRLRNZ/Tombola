@@ -4,7 +4,16 @@ La tombola napoletana da giocare in famiglia, ognuno dal proprio telefono.
 
 Un telefono tiene il tabellone: estrae i 90 numeri dal panariello, li chiama a voce con la smorfia
 e trova da solo chi fa ambo, terno, quaterna, cinquina e tombola. Gli altri aprono il link (o
-inquadrano il codice QR), scrivono il nome e ricevono le cartelle. Chi preferisce la carta le stampa.
+inquadrano il codice QR), scrivono il nome e scelgono le cartelle dal mazzo. Chi preferisce la carta
+stampa il mazzo e sceglie dal tavolo.
+
+## Cartelle, prezzo e montepremi
+
+- Il mazzo parte da 24 cartelle, tutte diverse. Quando ne restano meno di sei libere se ne aggiungono altre sei.
+- Una cartella presa non si può riprendere. Se due la toccano insieme, va a chi arriva prima al tabellone.
+- Chi tiene il tabellone mette il prezzo. Il montepremi cresce a ogni cartella scelta e si divide da solo:
+  ambo 10%, terno 15%, quaterna 20%, cinquina 25%, tombola 30%, arrotondati alle monete da 10 o 5 centesimi.
+  Quello che avanza va alla tombola. Le quote stanno in cima a `motore.js`.
 
 ## File
 
@@ -23,8 +32,8 @@ inquadrano il codice QR), scrivono il nome e ricevono le cartelle. Chi preferisc
 ## Come si parlano i telefoni
 
 Le cartelle non viaggiano in rete: ogni telefono le ricostruisce dal codice della partita.
-Il telefono col tabellone manda a tutti lo stato intero della partita dopo ogni numero, sul canale
-`tombola-<codice>`. Nel database non viene salvato niente. L'indirizzo e la chiave pubblica del
+Il telefono col tabellone manda a tutti lo stato intero della partita dopo ogni numero e ogni scelta, sul
+canale `tombola-<codice>`. Gli altri gli mandano solo il nome e le cartelle che vorrebbero: decide lui. Nel database non viene salvato niente. L'indirizzo e la chiave pubblica del
 progetto Supabase stanno in cima a `incontro.js`.
 
 ## Provarla sul computer

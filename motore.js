@@ -133,12 +133,14 @@
   }
   const prossimo = (premi, conTombolino) => premiInGioco(conTombolino).find(p => !premi[p.id]) || null;
 
-  /* Divide il montepremi in parti che si pagano con le monete: prova prima il taglio più
-     grosso in `tagli` e scende finché la tombola resta il premio più alto. L'avanzo va a lei. */
+  /* Divide il montepremi in parti che si pagano con le monete: prima prova a tagli da 10 e 5
+     centesimi, e solo se il piatto è troppo piccolo scende al centesimo. La tombola resta sempre
+     il premio più alto e si prende quello che avanza dagli arrotondamenti. */
   function montepremi(cartelle, posta, tagli, conTombolino) {
-    const q = conTombolino ? QUOTE_TOMBOLINO : QUOTE, tot = cartelle * posta;
-    const prove = [p => p.tombola > p.cinquina && p.ambo > 0, p => p.tombola >= p.cinquina && p.ambo > 0, p => p.tombola >= p.cinquina];
-    for (const giusto of prove) for (const taglio of tagli) for (const su of [.5, 0]) {
+    const q = conTombolino ? QUOTE_TOMBOLINO : QUOTE, tot = cartelle * posta, monete = tagli.filter(t => t > 1);
+    const netta = p => p.tombola > p.cinquina && p.ambo > 0, pari = p => p.tombola >= p.cinquina && p.ambo > 0;
+    const prove = [[monete, netta], [monete, pari], [[1], netta], [[1], pari], [[1], p => p.tombola >= p.cinquina]];
+    for (const [quali, giusto] of prove) for (const taglio of quali) for (const su of [.5, 0]) {
       const parti = {};
       let dati = 0;
       for (const p of premiInGioco(conTombolino)) {
@@ -151,13 +153,33 @@
     }
   }
 
-  /* La cartella libera con il numero più basso. */
-  function libera(giocatori) {
-    const prese = new Set(giocatori.flatMap(g => g.cartelle));
-    let n = 1; while (prese.has(n)) n++;
-    return n;
+  /* Quanto prende davvero ciascuna cartella vincente. Se un premio si divide e avanza qualcosa
+     che non si può dare in monete, quel resto passa alla tombola ancora da vincere. */
+  function spartisci(parti, premi, conMonete) {
+    const conti = {}, moneta = conMonete && Object.values(parti).every(x => x % 5 === 0) ? 5 : 1;
+    let resto = 0;
+    for (const p of PREMI) {
+      if (!(p.id in parti)) continue;
+      const v = premi[p.id], quanti = v ? v.chi.length : 0, prima = p.id === 'tombola' ? resto : 0;
+      const tot = parti[p.id] + prima, testa = quanti ? Math.floor(tot / quanti / moneta) * moneta || Math.floor(tot / quanti) : tot, avanzo = quanti ? tot - testa * quanti : 0;
+      if (p.n < 15 && !(premi.tombola && premi.tombola.a <= v?.a)) resto += avanzo;
+      conti[p.id] = { tot, testa, quanti, avanzo };
+    }
+    return conti;
   }
 
-  radice.Motore = { PREMI, premiInGioco, dado, serie, cartella, valuta, estrai, assegna, prossimo, montepremi, libera };
+  /* Il mazzo sul tavolo: 24 cartelle tutte diverse, tra cui ognuno sceglie.
+     Quando ne restano poche se ne aggiungono altre sei, così ce n'è sempre. */
+  const MAZZO = 24, MASSIMO = 12;
+  const prese = giocatori => new Set(giocatori.flatMap(g => g.cartelle));
+  const libere = (giocatori, mazzo) => { const p = prese(giocatori); return fino(mazzo).map(i => i + 1).filter(c => !p.has(c)); };
+  function allarga(giocatori, mazzo) { while (libere(giocatori, mazzo).length < 6 && mazzo < 240) mazzo += 6; return mazzo; }
+  /* Di quelle che uno vorrebbe, le cartelle che può avere davvero: del mazzo e non già prese da altri. */
+  function concedi(giocatori, id, volute, mazzo) {
+    const altri = prese(giocatori.filter(g => g.id !== id));
+    return [...new Set(volute)].filter(c => Number.isInteger(c) && c >= 1 && c <= mazzo && !altri.has(c)).slice(0, MASSIMO).sort((x, y) => x - y);
+  }
+
+  radice.Motore = { PREMI, premiInGioco, dado, serie, cartella, valuta, estrai, assegna, prossimo, montepremi, spartisci, MAZZO, MASSIMO, libere, allarga, concedi };
   if (typeof module !== 'undefined') module.exports = radice.Motore;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

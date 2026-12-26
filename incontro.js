@@ -28,9 +28,10 @@ window.Incontro = (() => {
     }
     return {
       id: id(d.id), estratti: interi(d.estratti, 90, 90), premi,
-      giocatori: (Array.isArray(d.giocatori) ? d.giocatori : []).slice(0, 80).map(g => ({ id: id(g?.id), nome: nome(g?.nome), dev: id(g?.dev), attesa: Math.min(6, +g?.attesa || 0), cartelle: interi(g?.cartelle, 900, 24) })),
+      giocatori: (Array.isArray(d.giocatori) ? d.giocatori : []).slice(0, 80).map(g => ({ id: id(g?.id), nome: nome(g?.nome), dev: id(g?.dev), attesa: !!g?.attesa, n: +g?.n || 0, cartelle: interi(g?.cartelle, 900, 24) })),
+      mazzo: Math.max(0, Math.min(240, Math.round(+d.mazzo) || 0)),
       posta: Math.max(0, Math.min(100000, Math.round(+d.posta) || 0)), unita: d.unita === 'fagioli' ? 'fagioli' : 'euro',
-      tombolino: !!d.tombolino, fine: !!d.fine, vai: /^\d{4}$/.test(d.vai) ? d.vai : '', t: +d.t || 0
+      tombolino: !!d.tombolino, fine: !!d.fine, t: +d.t || 0
     };
   }
 
@@ -56,11 +57,12 @@ window.Incontro = (() => {
     };
   }
   const viaSupabase = {
-    tengo(codice, { entra, collegati, rete }) {
+    tengo(codice, { entra, scelta, collegati, rete }) {
       let ultimo = null;
       const c = canale(codice, (si, ch) => { rete(si); if (si) { ch.track({ r: 'tabellone' }); if (ultimo) c.manda('stato', ultimo); } }, ch => ch
         .on('broadcast', { event: 'ciao' }, () => ultimo && c.manda('stato', ultimo))
-        .on('broadcast', { event: 'entra' }, ({ payload: p }) => entra({ dev: id(p?.dev), nome: nome(p?.nome), quante: Math.max(1, Math.min(6, Math.round(+p?.quante) || 1)) }))
+        .on('broadcast', { event: 'entra' }, ({ payload: p }) => entra({ dev: id(p?.dev), nome: nome(p?.nome) }))
+        .on('broadcast', { event: 'scelta' }, ({ payload: p }) => scelta({ dev: id(p?.dev), n: +p?.n || 0, cartelle: interi(p?.cartelle, 240, 24) }))
         .on('presence', { event: 'sync' }, () => collegati(new Set(Object.keys(ch.presenceState()).filter(k => k !== uid)))));
       return { manda: s => { ultimo = s; c.manda('stato', s); }, chiudi: c.chiudi };
     },
@@ -74,7 +76,8 @@ window.Incontro = (() => {
       const torna = () => { if (!document.hidden) { sentito = false; giri = 0; saluta(); } };
       document.addEventListener('visibilitychange', torna);
       return {
-        entra: (n, quante) => c.manda('entra', { dev: uid, nome: n, quante }),
+        entra: n => c.manda('entra', { dev: uid, nome: n }),
+        scelta: (cartelle, n) => c.manda('scelta', { dev: uid, cartelle, n }),
         chiudi: () => { clearInterval(ritmo); document.removeEventListener('visibilitychange', torna); c.chiudi(); }
       };
     }
@@ -104,7 +107,7 @@ window.Incontro = (() => {
         const d = s.exists && pulisci(s.data());
         if (d) { rete(true); stato(d); }
       }, () => rete(false));
-      return { entra() {}, chiudi: basta };
+      return { entra() {}, scelta() {}, chiudi: basta };
     }
   };
 
@@ -125,7 +128,7 @@ window.Incontro = (() => {
       if (!u || !await u.isOwner()) return null;
       const q = await db.collection('partite').orderBy('t', 'desc').limit(1).get();
       const doc = q.docs[0], d = doc && pulisci(doc.data());
-      return d && d.estratti.length && !d.fine && !d.vai && Date.now() - d.t < 12 * 36e5 ? { codice: doc.id, ...d } : null;
+      return d && d.estratti.length && !d.fine && Date.now() - d.t < 12 * 36e5 ? { codice: doc.id, ...d } : null;
     } catch { return null; }
   };
   return io;

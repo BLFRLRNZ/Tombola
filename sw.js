@@ -1,6 +1,6 @@
 /* Tiene in memoria la tombola: una volta aperta, si gioca anche senza rete.
    Quando cambi i file, cambia il numero qui sotto. */
-const VERSIONE = 'tombola-1';
+const VERSIONE = 'tombola-2';
 const FILE = ['./', 'index.html', 'qrcode.js', 'motore.js', 'smorfia.js', 'disegni.js', 'stampa.js', 'incontro.js', 'gioco.js', 'supabase.js',
   'voce/indice.json', 'voce/nicola.mp3', 'voce/sara.mp3', 'manifest.webmanifest', 'icone/192.png'];
 addEventListener('install', e => e.waitUntil(caches.open(VERSIONE).then(c => c.addAll(FILE)).then(() => skipWaiting())));

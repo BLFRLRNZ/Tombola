@@ -15,14 +15,14 @@
   const nuovoId = () => crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
   const partitaNuova = () => ({
     v: 1, id: nuovoId(), codice: nuovoCodice(), estratti: [], premi: {}, segni: {},
-    giocatori: [{ id: 'a', nome: '', cartelle: [1, 2] }], posta: 20, unita: 'euro', tombolino: false, vista: 'giocatori'
+    giocatori: [{ id: 'a', nome: '', cartelle: [] }], mazzo: M.MAZZO, posta: 20, unita: 'euro', tombolino: false
   });
 
   let S = null;                    // la partita di chi tiene il tabellone
   let Q = null;                    // il telefono di chi gioca: { codice, mie, segni, nome, diretta, visti, id }
   let ruolo = '', vista = 'casa';
   let O = { voce: 'nicola', suoni: true, auto: 0, segno: 'finestra', sole: true, soleOspite: false, ...leggi('tombola.opzioni', {}) };
-  let filtro = '', collegati = new Set(), inRete = false, via = null;
+  let filtro = '', per = '', cercato = 0, collegati = new Set(), inRete = false, via = null;
 
   const salva = () => { if (ruolo === 'host') scrivi('tombola.partita', S); if (ruolo === 'ospite') scrivi('tombola.ospite', { codice: Q.codice, mie: Q.mie, segni: Q.segni, nome: Q.nome, diretta: Q.diretta, id: Q.id }); };
   const salvaOpzioni = () => scrivi('tombola.opzioni', O);
@@ -40,6 +40,7 @@
   }
   const soldi = (n, u) => u === 'fagioli' ? `${n} ${plurale(n, 'fagiolo', 'fagioli')}` : (n / 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
   const monte = p => M.montepremi(quanteCartelle(p), p.posta, p.unita === 'fagioli' ? [1] : [10, 5, 1], p.tombolino);
+  const conti = p => M.spartisci(monte(p).parti, p.premi, p.unita !== 'fagioli');
 
   /* ---------- pezzi ---------- */
   const gettone = (n, extra = '', stile = '') => `<span class="gettone ${n === 6 || n === 9 ? 'sotto' : ''} ${extra}" ${stile ? `style="${stile}"` : ''}><b>${n}</b></span>`;
@@ -112,11 +113,25 @@
         o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dura + .05);
       }
     },
-    /* saltarello di mandolino, più lungo per la tombola */
+    /* musichetta di vittoria per mandolino e basso, in re maggiore a tempo di tarantella.
+       Note in semitoni dal re, durate in ottavi. Corta per gli altri premi, intera per la tombola. */
     festa(grande) {
-      const la = 440, s = n => la * 2 ** (n / 12), t0 = ac.currentTime + .05;
-      const note = grande ? [0, 3, 7, 12, 7, 12, 15, 12, 7, 10, 8, 7, 5, 8, 12, 17, 12, 8, 7, 11, 14, 19, 14, 11, 12, 12, 12, 24] : [0, 3, 7, 12, 11, 14, 12];
-      note.forEach((n, i) => this.corda(t0 + i * .115, s(n), .13, i === note.length - 1 ? 1.4 : .32));
+      const re = 293.66, h = n => re * 2 ** (n / 12), ott = .122, t0 = ac.currentTime + .06;
+      const squillo = [[-5, 1], [0, 1], [4, 1], [7, 3], [4, 1.5], [7, 1.5]];
+      const ballo = [[12, 1], [11, 1], [12, 1], [14, 1], [12, 1], [11, 1], [9, 1], [11, 1], [12, 1], [7, 3], [5, 1], [7, 1], [9, 1], [7, 1], [5, 1], [4, 1], [2, 1], [4, 1], [5, 1], [4, 3],
+        [12, 1], [11, 1], [12, 1], [14, 1], [12, 1], [11, 1], [9, 1], [11, 1], [12, 1], [16, 3], [14, 1], [12, 1], [11, 1], [9, 1], [11, 1], [7, 1], [12, 3], [12, 3]];
+      const bassi = [0, 0, -7, 0, -7, 0, -5, 0, 0, 0, -7, 0, -5, -5, 0, 0];
+      const canto = grande ? [...squillo, ...ballo] : [...squillo, [12, 3]];
+      let t = t0;
+      for (const [n, d] of canto) {
+        /* le note lunghe si fanno col tremolo, come sul mandolino */
+        const giri = d >= 1.5 ? Math.round(d * 2) : 1;
+        for (let i = 0; i < giri; i++) this.corda(t + i * ott * d / giri, h(n + 12), i ? .075 : .13, giri > 1 ? .16 : .3);
+        t += d * ott;
+      }
+      if (grande) bassi.forEach((n, i) => { const b = t0 + (9 + i * 3) * ott; this.corda(b, h(n - 12), .15, .5); for (const k of [4, 7]) this.corda(b + 2 * ott, h(n + k), .05, .18); });
+      for (const [i, n] of [0, 4, 7, 12, 16, 24].entries()) this.corda(t + i * .035, h(n), .1, 1.7);
+      this.corda(t, h(-12), .16, 1.6);
     }
   };
   const suona = (k, ...a) => { if (O.suoni && audio()) try { suono[k](...a); } catch { } };
@@ -124,10 +139,11 @@
   /* ---------- schermate ---------- */
   function vai(v) {
     vista = v; document.body.dataset.vista = v;
-    if (ruolo === 'host') { S.vista = v; salva(); }
+    
     $$('#barra .voce').forEach(b => b.dataset.vai === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
     if (v === 'cartelle') disegnaCarte();
     if (v === 'giocatori') disegnaGiocatori();
+    if (v === 'scegli') disegnaScelta();
     if (v === 'opzioni') disegnaOpzioni();
     if (v === 'tabellone') disegnaTabellone();
     scrollTo(0, 0);
@@ -163,13 +179,12 @@
     }
   }
   function premi() {
-    const p = P(), lista = M.premiInGioco(p.tombolino), ce = quanteCartelle(p), q = ce ? monte(p) : null, pross = M.prossimo(p.premi, p.tombolino);
-    const u = $('#premi'); u.hidden = !ce;
-    u.style.setProperty('--quanti', lista.length === 6 ? 3 : 5);
-    u.innerHTML = lista.map(x => {
+    const p = P(), lista = M.premiInGioco(p.tombolino), ce = quanteCartelle(p), q = ce && p.posta ? conti(p) : null, pross = M.prossimo(p.premi, p.tombolino);
+    const h = lista.map(x => {
       const v = p.premi[x.id], chi = v && [...new Set(v.chi.map(k => k.nome))];
-      return `<li class="${v ? 'preso' : pross && pross.id === x.id ? 'ora' : ''}"><b>${x.nome}</b><span>${v ? esc(chi[0]) + (chi.length > 1 ? ' +' + (chi.length - 1) : '') : p.posta ? soldi(q.parti[x.id], p.unita) : 'da vincere'}</span></li>`;
+      return `<li class="${v ? 'preso' : pross && pross.id === x.id ? 'ora' : ''}"><b>${x.nome}</b><span>${v ? esc(chi[0]) + (chi.length > 1 ? ' +' + (chi.length - 1) : '') : q ? soldi(q[x.id].tot, p.unita) : 'da vincere'}</span></li>`;
     }).join('');
+    for (const u of [$('#premi'), $('#premi-carte')]) { u.hidden = !ce; u.style.setProperty('--quanti', lista.length === 6 ? 3 : 5); u.innerHTML = h; }
   }
 
   /* ---------- estrazione ---------- */
@@ -182,12 +197,21 @@
   function tocca() {
     audio();
     if (finita()) return apriNuova();
+    if (!S.estratti.length) {
+      const manca = conNomi(S.giocatori).filter(g => !g.attesa && !g.cartelle.length).map(g => g.nome);
+      if (manca.length) {
+        $('#w-testo').textContent = !quanteCartelle(S) ? 'Nessuno ha ancora scelto le cartelle. Se cominci adesso, questo telefono fa solo da tabellone.'
+          : `${elenco(manca)} non ${plurale(manca.length, 'ha', 'hanno')} ancora scelto. Se cominci adesso ${plurale(manca.length, 'entra', 'entrano')} dalla prossima partita.`;
+        $('#d-via').showModal(); return;
+      }
+    }
     if (O.auto) {
       if (corre) { ferma(); return; }
       corre = true;
     }
     pesca();
   }
+  $('#w-via').addEventListener('click', () => { S.giocatori.forEach(g => { if (!g.cartelle.length) g.attesa = true; }); $('#d-via').close(); tocca(); });
   function ferma() { corre = false; clearTimeout(orologio); etichetta(); }
   async function pesca() {
     if (occupato || !S || finita()) return;
@@ -252,21 +276,33 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ruolo === 'host' && S.estratti.length && !finita()) sveglio(); });
 
   /* ---------- vincite ---------- */
+  /* Sul telefono di chi vince: "Hai vinto" e quanto. Sul tabellone e sugli altri: chi ha vinto e quanto. */
   function festa(idPremio, p, tutti) {
-    const pr = M.PREMI.find(x => x.id === idPremio), v = p.premi[idPremio], su = new Set(p.estratti.slice(0, v.a));
-    const q = p.posta ? monte({ ...p, giocatori: tutti.filter(g => !g.attesa) }).parti[idPremio] : 0;
+    const pr = M.PREMI.find(x => x.id === idPremio), v = p.premi[idPremio], su = new Set(p.estratti.slice(0, v.a)), ospite = ruolo !== 'host';
+    const c = p.posta ? conti({ ...p, giocatori: tutti })[idPremio] : null, nomi = [...new Set(v.chi.map(k => k.nome))];
+    const mie = ospite ? v.chi.filter(k => Q.mie.includes(k.c)).length : 0, altri = [...new Set(v.chi.filter(k => !Q?.mie?.includes(k.c)).map(k => k.nome))];
+    const premio = pr.nome.toLowerCase(), somma = n => soldi(c.testa * n, p.unita);
     $('#v-titolo').style.setProperty('--g', `min(54px, calc((min(430px, 100vw - 28px) - 44px) / ${pr.nome.length} - 3px))`);
     $('#v-titolo').innerHTML = insegna(pr.nome.toUpperCase()) + `<span class="solo-voce">${pr.nome}</span>`;
-    $('#vincitori').innerHTML = v.chi.map(k => `<li>${carta(p.codice, k.c, k.nome, su, { righe: k.r < 0 ? [0, 1, 2] : [k.r], stato: false })}</li>`).join('')
-      + (q ? `<li><b class="somma">${soldi(q, p.unita)}</b>${v.chi.length > 1 ? `da dividere in ${v.chi.length}` : ''}</li>` : '');
-    const ospite = ruolo !== 'host', fine = !ospite && finita();
+    $('#d-vince .foglio').classList.toggle('mia', mie > 0);
+    $('#v-chi').innerHTML = mie
+      ? c ? `Hai vinto<b>${somma(mie)}</b>` : `Hai fatto ${premio}!`
+      : c ? nomi.length === 1 ? `${esc(nomi[0])} ha vinto<b>${somma(v.chi.length)}</b>` : `${esc(elenco(nomi))} hanno vinto<b>${soldi(c.testa * v.chi.length, p.unita)}</b>`
+        : `${esc(elenco(nomi))} ${nomi.length === 1 ? 'ha' : 'hanno'} fatto ${premio}`;
+    const divisa = v.chi.length > 1 && nomi.length > 1;
+    $('#v-poi').hidden = !divisa || (mie > 0 && !altri.length);
+    $('#v-poi').textContent = mie ? `Hai diviso il premio con ${elenco(altri)}.` : c ? `Ogni cartella vincente prende ${somma(1)}.` : 'Il premio si divide.';
+    $('#vincitori').innerHTML = v.chi.map(k => `<li>${carta(p.codice, k.c, k.nome, su, { righe: k.r < 0 ? [0, 1, 2] : [k.r], stato: false })}</li>`).join('');
+    const fine = !ospite && finita();
     $('#v-tasti').innerHTML = fine ? '<button class="tasto forte" data-chiudi data-poi="nuova">Nuova partita</button><button class="tasto chiaro" data-chiudi>Guarda il tabellone</button>'
       : `<button class="tasto forte" data-chiudi data-poi="avanti">${idPremio === 'tombola' && !ospite ? 'Avanti, c’è il tombolino' : 'Avanti'}</button>`;
     const d = $('#d-vince'); if (!d.open) d.showModal();
     d.classList.remove('apre'); void d.offsetWidth; d.classList.add('apre');
     const grande = pr.n === 15;
-    if (ruolo === 'host') { suona('festa', grande); setTimeout(() => parla(idPremio, pr.nome + '!'), grande ? 500 : 250); }
-    coriandoli(grande ? 170 : 60, grande ? 5200 : 2600);
+    /* la musichetta suona sul tabellone e sul telefono di chi ha vinto, gli altri guardano */
+    if (!ospite || mie) suona('festa', grande);
+    if (!ospite) setTimeout(() => parla(idPremio, pr.nome + '!'), grande ? 500 : 250);
+    coriandoli(grande ? 170 : mie || !ospite ? 70 : 20, grande ? 7000 : 2600);
   }
   function coriandoli(quanti, dura) {
     if (calmo.matches) return;
@@ -293,6 +329,7 @@
   /* ---------- cartelle ---------- */
   function disegnaCarte() {
     const h = $('#carte'), sotto = $('#sotto-carte'), osp = $('#ospite'), sole = $('#o-sole');
+    premi();
     if (ruolo === 'host') {
       sole.checked = O.sole; sole.closest('label').hidden = false; sotto.innerHTML = '';
       const tutti = conNomi(S.giocatori).filter(g => g.cartelle.length), su = new Set(S.estratti);
@@ -303,7 +340,7 @@
       $('#t-cartelle').textContent = 'Cartelle';
       const mostra = tutti.filter(g => !filtro || g.id === filtro);
       h.innerHTML = mostra.map(g => g.cartelle.map(c => carta(S.codice, c, g.nome, O.sole ? su : new Set(S.segni[c] || []), { vinta: Object.values(S.premi).some(p => p.chi.some(k => k.c === c && p.a === S.estratti.length)) })).join('')).join('')
-        || `<div class="carta vuoto">${figura(10)}<p>Nessuna cartella in questo telefono.<br>Aggiungi chi gioca, oppure usa solo il tabellone con le cartelle che hai in casa.</p><button class="tasto blu" data-vai="giocatori">Aggiungi chi gioca</button></div>`;
+        || `<div class="carta vuoto">${figura(10)}<p>Nessuna cartella in questo telefono.<br>Fai scegliere chi gioca, oppure usa solo il tabellone con le cartelle che hai in casa.</p><button class="tasto blu" data-vai="giocatori">Vai a chi gioca</button></div>`;
       return;
     }
     const viva = !!Q.stato, su = new Set(viva && O.soleOspite ? Q.stato.estratti : null);
@@ -312,8 +349,11 @@
     pannello();
     const chi = c => viva && conNomi(Q.stato.giocatori).find(g => g.cartelle.includes(c))?.nome || Q.nome || 'Partita ' + Q.codice;
     h.innerHTML = Q.mie.map(c => carta(Q.codice, c, chi(c), O.soleOspite && viva ? su : new Set(Q.segni[c] || []))).join('')
-      || `<div class="carta vuoto">${figura(60)}<p>${Q.inAttesa ? 'La partita è già cominciata. Entri da solo appena ne comincia un’altra.' : viva ? 'Non sei più nella lista di chi gioca. Rientra col codice.' : 'Sto chiedendo le cartelle al tabellone…'}</p></div>`;
-    sotto.innerHTML = (Q.mie.length ? '<button class="tasto" id="b-svuota">Libera le cartelle</button>' : '') + '<button class="tasto" id="b-cambia">Cambia cartelle</button>';
+      || `<div class="carta vuoto">${figura(60)}<p>${Q.inAttesa || viva && io() && Q.stato.estratti.length ? 'La partita è già cominciata. Scegli le cartelle appena ne comincia un’altra.' : !viva ? 'Sto cercando il tabellone…' : io() ? 'Non hai ancora scelto le cartelle.' : 'Non sei più nella lista di chi gioca.'}</p></div>`;
+    const prima = viva && Q.diretta && io() && !Q.stato.estratti.length && !Q.inAttesa;
+    sotto.innerHTML = !viva && Q.mie.length ? '<button class="tasto" id="b-svuota">Libera le cartelle</button><button class="tasto" id="b-cambia">Cambia cartelle</button>'
+      : prima ? `<button class="tasto ${Q.mie.length ? '' : 'forte'}" id="b-cambia">${Q.mie.length ? 'Cambia cartelle' : 'Scegli le cartelle'}</button>`
+        : viva && Q.diretta && !io() ? '<button class="tasto" id="b-cambia">Rientra</button>' : '';
   }
   /* in cima alle cartelle: l'ultimo numero uscito, o cosa fare se i numeri non arrivano qui */
   function pannello() {
@@ -337,74 +377,153 @@
   $('#filtri').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { filtro = b.dataset.f; disegnaCarte(); } });
   $('#sotto-carte').addEventListener('click', e => {
     if (e.target.id === 'b-svuota') { Q.segni = {}; salva(); disegnaCarte(); }
-    if (e.target.id === 'b-cambia') { via?.chiudi(); via = null; apriEntra(Q.codice); }
+    if (e.target.id === 'b-cambia') { if (Q.diretta && io()) return apriScelta(); via?.chiudi(); via = null; apriEntra(Q.codice); }
   });
 
-  /* ---------- chi gioca ---------- */
+  /* ---------- chi gioca, prezzo, montepremi ---------- */
+  const inCorso = () => S.estratti.length > 0 && !finita();
+  const PREZZI = { euro: [10, 20, 50, 100], fagioli: [1, 2, 5, 10] };
   function disegnaGiocatori() {
-    const v = S.giocatori, via = S.estratti.length > 0 && !finita(), fuoco = document.activeElement?.closest?.('#lista li')?.dataset.g, cur = fuoco && document.activeElement.selectionStart, scritto = fuoco && document.activeElement.value;
-    $('#nota-lista').textContent = via ? 'La partita è in corso: le cartelle si cambiano alla prossima, i nomi anche adesso.' : v.length ? 'Nome e quante cartelle prende.' : 'Nessuno in lista: il telefono fa solo da tabellone.';
+    const v = S.giocatori, corso = inCorso(), fuoco = document.activeElement?.closest?.('#lista li')?.dataset.g, cur = fuoco && document.activeElement.selectionStart, scritto = fuoco && document.activeElement.value;
+    $('#nota-lista').textContent = corso ? 'La partita è in corso: le cartelle si cambiano alla prossima, i nomi anche adesso.'
+      : Incontro.puoEntrare ? 'Chi ha il telefono entra, scrive il nome e sceglie le cartelle. Per gli altri scegli tu.' : 'Per ognuno il nome e le cartelle che si è scelto.';
     $('#lista').innerHTML = v.map((g, i) => {
-      const rete = g.dev && collegati.has(g.dev);
-      const righina = g.attesa ? 'entra dalla prossima partita' : `${plurale(g.cartelle.length, 'cartella', 'cartelle')} ${elenco(g.cartelle.map(String))}${g.dev ? rete ? ', dal suo telefono' : ', telefono scollegato' : ''}`;
+      const k = g.cartelle.length, suo = g.dev && !g.attesa, vivo = suo && collegati.has(g.dev);
+      const nota = g.attesa ? 'entra dalla prossima partita'
+        : !k ? suo ? vivo ? 'sta scegliendo dal suo telefono' : 'non ha scelto, telefono scollegato' : 'deve ancora scegliere'
+          : `${plurale(k, 'cartella', 'cartelle')} ${elenco(g.cartelle.map(String))}` + (S.posta ? `, paga ${soldi(k * S.posta, S.unita)}` : '') + (suo && !vivo && inRete ? ', telefono scollegato' : '');
       return `<li data-g="${g.id}"><input id="g-${g.id}" value="${esc(g.nome)}" placeholder="Giocatore ${i + 1}" maxlength="16" autocomplete="off" enterkeyhint="done" aria-label="Nome del giocatore ${i + 1}">
-        <span class="conta"><button data-meno aria-label="Una cartella in meno" ${via || g.attesa || g.cartelle.length < 2 ? 'disabled' : ''}>${icona('meno')}</button><b>${g.attesa || g.cartelle.length}</b><button data-piu aria-label="Una cartella in più" ${via || g.attesa || g.cartelle.length > 5 ? 'disabled' : ''}>${icona('piu')}</button></span>
-        <button class="piccolo" data-togli aria-label="Togli ${esc(nomeDi(g, v))}" ${via && !g.attesa ? 'disabled style="opacity:.25"' : ''}>${icona('via')}</button><small>${righina}</small></li>`;
+        <button class="tasto scegli ${k || g.attesa || suo ? '' : 'manca'}" data-scegli ${corso || g.attesa ? 'disabled' : ''}>${k ? `${k} ${plurale(k, 'cartella', 'cartelle')}` : 'Scegli'}</button>
+        <button class="piccolo" data-togli aria-label="Togli ${esc(nomeDi(g, v))}" ${corso && !g.attesa ? 'disabled style="opacity:.25"' : ''}>${icona('via')}</button><small>${nota}</small></li>`;
     }).join('');
-    $('#b-aggiungi').disabled = via; $('#b-aggiungi').innerHTML = icona('piu') + 'Aggiungi giocatore';
+    $('#b-aggiungi').disabled = corso; $('#b-aggiungi').innerHTML = icona('piu') + (Incontro.puoEntrare ? 'Aggiungi chi non ha il telefono' : 'Aggiungi giocatore');
     if (fuoco) { const i = $(`#lista li[data-g="${fuoco}"] input`); if (i) { i.value = scritto; i.focus(); try { i.setSelectionRange(cur, cur); } catch { } } }
     $('#codice').textContent = S.codice;
-    $('#nota-telefoni').textContent = Incontro.puoEntrare ? 'Ognuno apre il link dal suo telefono, scrive il nome e riceve le cartelle. I numeri arrivano in diretta.' : 'Ognuno apre il suo link e trova le sue cartelle. Chi vince lo trova questo telefono.';
-    $('#b-invita').innerHTML = icona('qr') + 'Fai entrare'; $('#b-stampa').innerHTML = icona('stampa') + 'Stampa';
+    $('#b-invita').innerHTML = icona('qr') + 'Fai entrare';
+    $('#b-stampa-tutte').innerHTML = icona('stampa') + 'Tutto il mazzo'; $('#b-stampa').innerHTML = icona('stampa') + 'Solo le scelte';
     $('#b-stampa').disabled = !quanteCartelle(S);
-    if (document.activeElement !== $('#posta')) $('#posta').value = S.unita === 'fagioli' ? S.posta : (S.posta / 100).toLocaleString('it-IT', { minimumFractionDigits: 2 });
-    $('#unita').value = S.unita;
-    barre(); statoRete();
+    $('#nota-carta').textContent = `Stampa le ${S.mazzo} cartelle del mazzo e mettile sul tavolo: chi non ha il telefono sceglie da lì, poi le segni qui col loro numero.`;
+    prezzi(); piatto(); statoRete(); etichetta();
   }
-  function barre() {
-    const n = quanteCartelle(S);
-    if (!n || !S.posta) { $('#barre').innerHTML = `<li style="display:block">${n ? 'Senza posta si gioca per la gloria.' : 'I premi compaiono quando c’è almeno una cartella.'}</li>`; return; }
-    const q = monte(S), max = Math.max(...Object.values(q.parti));
-    $('#barre').innerHTML = M.premiInGioco(S.tombolino).map(p => `<li class="${p.id === 'tombola' ? 'top' : ''}"><span>${p.nome}</span><i style="width:${Math.max(2, q.parti[p.id] / max * 100)}%"></i><b>${soldi(q.parti[p.id], S.unita)}</b></li>`).join('')
-      + `<li style="display:block;padding-top:6px">${n} ${plurale(n, 'cartella', 'cartelle')}, nel piatto <b>${soldi(q.tot, S.unita)}</b></li>`;
+  function prezzi() {
+    const corso = inCorso(), scelte = PREZZI[S.unita];
+    $('#t-prezzo').textContent = corso ? 'Prezzo della cartella' : 'Quanto costa una cartella?';
+    $('#prezzi').innerHTML = scelte.map(x => `<label><input type="radio" name="prezzo" id="z-${x}" value="${x}" ${S.posta === x ? 'checked' : ''} ${corso ? 'disabled' : ''}><span>${soldi(x, S.unita).replace(/ fagiol[oi]/, '')}</span></label>`).join('');
+    if (document.activeElement !== $('#posta')) $('#posta').value = S.unita === 'fagioli' ? S.posta : (S.posta / 100).toLocaleString('it-IT', { minimumFractionDigits: 2 });
+    $('#unita').value = S.unita; $('#posta').disabled = $('#unita').disabled = corso;
+  }
+  function piatto() {
+    const n = quanteCartelle(S), manca = conNomi(S.giocatori).filter(g => !g.attesa && !g.cartelle.length).map(g => g.nome);
+    $('#piatto').textContent = S.posta ? soldi(n * S.posta, S.unita) : 'Per la gloria';
+    $('#nota-piatto').textContent = !n ? 'Cresce a ogni cartella scelta.' : S.posta ? `${n} ${plurale(n, 'cartella', 'cartelle')} da ${soldi(S.posta, S.unita)}` : `${n} ${plurale(n, 'cartella', 'cartelle')}, senza soldi in gioco`;
+    const q = n && S.posta ? conti(S) : null, max = q && Math.max(...Object.values(q).map(x => x.tot));
+    $('#barre').innerHTML = q ? M.premiInGioco(S.tombolino).map(p => `<li class="${p.id === 'tombola' ? 'top' : ''}"><span>${p.nome}</span><i style="width:${Math.max(2, q[p.id].tot / max * 100)}%"></i><b>${soldi(q[p.id].tot, S.unita)}</b></li>`).join('') : '';
+    const a = $('#nota-attesa'); a.hidden = inCorso() || !n;
+    a.textContent = manca.length ? `${plurale(manca.length, 'Deve', 'Devono')} ancora scegliere ${elenco(manca)}: il montepremi può crescere.` : 'Hanno scelto tutti: tocca il panariello e si comincia.';
   }
   $('#lista').addEventListener('input', e => { const g = S.giocatori.find(x => x.id === e.target.closest('li').dataset.g); g.nome = Incontro.nome(e.target.value); salva(); trasmettiPresto(); });
   $('#lista').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
   $('#lista').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const i = S.giocatori.findIndex(x => x.id === b.closest('li').dataset.g), g = S.giocatori[i];
-    if ('piu' in b.dataset) { g.cartelle.push(M.libera(S.giocatori)); g.cartelle.sort((a, b) => a - b); }
-    if ('meno' in b.dataset) g.cartelle.pop();
+    if ('scegli' in b.dataset) return apriScelta(g.id);
     if ('togli' in b.dataset) S.giocatori.splice(i, 1);
     salva(); trasmetti(); disegnaGiocatori();
   });
   function aggiungi(dati = {}) {
     const g = { id: nuovoId(), nome: '', cartelle: [], ...dati };
-    const quante = dati.quante || 2; delete g.quante;
-    if (S.estratti.length && !finita()) g.attesa = quante;
-    S.giocatori.push(g);
-    if (!g.attesa) for (let i = 0; i < quante; i++) g.cartelle.push(M.libera(S.giocatori));
+    if (inCorso()) g.attesa = true;
+    S.giocatori.push(g); S.mazzo = M.allarga(S.giocatori, S.mazzo);
     return g;
   }
   $('#b-aggiungi').addEventListener('click', () => { const g = aggiungi(); salva(); trasmetti(); disegnaGiocatori(); $('#g-' + g.id)?.focus(); });
-  const leggiPosta = () => {
+  $('#prezzi').addEventListener('change', e => { S.posta = +e.target.value; salva(); trasmetti(); prezzi(); disegnaGiocatori(); $('#z-' + S.posta)?.focus(); });
+  $('#posta').addEventListener('input', () => {
     const x = parseFloat($('#posta').value.replace(/[^\d,.]/g, '').replace(',', '.')) || 0;
-    S.posta = S.unita === 'fagioli' ? Math.min(99, Math.round(x)) : Math.min(10000, Math.round(x * 100)); salva(); barre(); trasmettiPresto();
-  };
-  $('#posta').addEventListener('input', leggiPosta);
+    S.posta = S.unita === 'fagioli' ? Math.min(99, Math.round(x)) : Math.min(10000, Math.round(x * 100)); salva(); prezzi(); piatto(); trasmettiPresto();
+  });
   $('#posta').addEventListener('blur', () => disegnaGiocatori());
   $('#unita').addEventListener('change', e => { S.unita = e.target.value; S.posta = S.unita === 'fagioli' ? 5 : 20; salva(); trasmetti(); disegnaGiocatori(); });
+
+  /* ---------- il mazzo sul tavolo ----------
+     Chi tiene il tabellone decide chi ha preso prima: gli altri telefoni chiedono, lui conferma.
+     Così la stessa cartella non finisce mai a due persone, nemmeno se la toccano insieme. */
+  let volute = null, chiesto = 0, ritenta = 0;
+  const io = () => Q?.stato?.giocatori.find(g => g.dev === Incontro.uid);
+  const chiSceglie = () => ruolo === 'host' ? S.giocatori.find(g => g.id === per) : io();
+  function apriScelta(id = '') { per = id; cercato = 0; $('#cerca').value = ''; vai('scegli'); }
+  function disegnaScelta() {
+    const p = P(), g = chiSceglie();
+    if (!g) return vai(ruolo === 'host' ? 'giocatori' : 'cartelle');
+    $('#t-scegli').textContent = ruolo === 'host' ? 'Cartelle per ' + nomeDi(g, S.giocatori) : 'Scegli le tue cartelle';
+    $('#mazzo').innerHTML = Array.from({ length: p.mazzo }, (_, i) => {
+      const c = i + 1;
+      return `<button class="cartella posa" data-c="${c}" style="--tinta:${TINTE[i % 6]}"><header><b>Cartella ${c}</b><em></em></header><span class="numeri">${M.cartella(p.codice, c).flat().map(n => n ? `<b class="n" data-n="${n}">${n}</b>` : '<i class="v"></i>').join('')}</span></button>`;
+    }).join('');
+    aggiornaScelta();
+  }
+  function aggiornaScelta() {
+    const p = P(), g = chiSceglie(); if (!g) return disegnaScelta();
+    if ($$('#mazzo .posa').length !== p.mazzo) return disegnaScelta();
+    const tutti = conNomi(p.giocatori), di = {}; tutti.forEach(x => x.cartelle.forEach(c => { di[c] = x; }));
+    const mie = new Set(ruolo === 'host' ? g.cartelle : volute || g.cartelle), certe = new Set(g.cartelle);
+    let viste = 0, libere = 0;
+    for (const b of $$('#mazzo .posa')) {
+      const c = +b.dataset.c, mia = mie.has(c), presa = !mia && di[c] && di[c].id !== g.id;
+      b.classList.toggle('mia', mia); b.classList.toggle('presa', !!presa); b.classList.toggle('aspetta', mia !== certe.has(c));
+      b.setAttribute('aria-pressed', mia); b.setAttribute('aria-disabled', !!presa);
+      b.querySelector('em').textContent = mia ? !certe.has(c) ? 'un attimo…' : ruolo === 'host' ? 'presa' : 'tua' : presa ? `di ${di[c].nome}` : '';
+      const ha = !cercato || !!b.querySelector(`[data-n="${cercato}"]`); b.hidden = !ha;
+      if (ha) { viste++; if (!presa) libere++; }
+      b.querySelectorAll('.ecco').forEach(x => x.classList.remove('ecco')); if (cercato && ha) b.querySelector(`[data-n="${cercato}"]`).classList.add('ecco');
+    }
+    const v = $('#cerca-vuoto'); v.hidden = !cercato || libere > 0; if (!v.hidden) v.textContent = `Le cartelle col ${cercato} sono già tutte prese.`;
+    const n = mie.size, q = quanteCartelle(p);
+    $('#nota-scegli').textContent = (p.posta ? `Ogni cartella costa ${soldi(p.posta, p.unita)}. ` : '') + (p.posta && q ? `Nel piatto ci sono già ${soldi(q * p.posta, p.unita)}.` : 'Tocca quelle che vuoi.');
+    $('#conto-quante').textContent = n ? `${n} ${plurale(n, 'cartella', 'cartelle')}` : 'Nessuna cartella';
+    $('#conto-soldi').textContent = !n ? 'Tocca quelle che vuoi' : p.posta ? `${ruolo === 'host' ? 'Paga' : 'Paghi'} ${soldi(n * p.posta, p.unita)}` : `${plurale(n, 'La', 'Le')} ${elenco([...mie].sort((a, b) => a - b).map(String))}`;
+    $('#b-fatto').disabled = ruolo !== 'host' && !g.cartelle.length;
+  }
+  function prendi(c) {
+    const p = P(), g = chiSceglie(); if (!g) return;
+    const di = p.giocatori.find(x => x.id !== g.id && x.cartelle.includes(c));
+    if (di) return avviso(`La ${c} è di ${nomeDi(di, p.giocatori)}`);
+    const v = new Set(ruolo === 'host' ? g.cartelle : volute || g.cartelle);
+    if (!v.has(c) && v.size >= M.MASSIMO) return avviso(`Al massimo ${M.MASSIMO} cartelle a testa`);
+    v.has(c) ? v.delete(c) : v.add(c); suona('clac');
+    if (ruolo === 'host') { g.cartelle = M.concedi(S.giocatori, g.id, [...v], S.mazzo); S.mazzo = M.allarga(S.giocatori, S.mazzo); salva(); trasmetti(); }
+    else { volute = [...v]; chiesto = Math.max(Date.now(), chiesto + 1); chiedi(); }
+    aggiornaScelta();
+  }
+  /* la richiesta porta tutte le cartelle volute e si ripete finché il tabellone non risponde */
+  function chiedi(giri = 0) {
+    clearTimeout(ritenta);
+    if (!volute) return;
+    if (giri > 8) { volute = null; avviso('Il tabellone non risponde. Riprova tra poco.'); if (vista === 'scegli') aggiornaScelta(); return; }
+    via?.scelta(volute, chiesto);
+    ritenta = setTimeout(() => chiedi(giri + 1), 900);
+  }
+  $('#mazzo').addEventListener('click', e => { const b = e.target.closest('.posa'); if (b) prendi(+b.dataset.c); });
+  $('#cerca').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, ''); const n = +e.target.value; cercato = n >= 1 && n <= 90 ? n : 0; aggiornaScelta(); });
+  $('#b-caso').addEventListener('click', () => {
+    const p = P(), v = new Set(volute || []), f = M.libere(p.giocatori, p.mazzo).filter(c => !v.has(c) && !$(`#mazzo [data-c="${c}"]`).hidden);
+    if (!f.length) return avviso('Non ce ne sono di libere');
+    const c = f[Math.floor(Math.random() * f.length)]; prendi(c); $(`#mazzo [data-c="${c}"]`).scrollIntoView({ block: 'center', behavior: calmo.matches ? 'auto' : 'smooth' });
+  });
+  $('#b-fatto').addEventListener('click', () => vai(ruolo === 'host' ? 'giocatori' : 'cartelle'));
 
   /* ---------- stampa ---------- */
   let scarica = null;
   window.claude?.use?.('downloads').then(d => { scarica = d; }).catch(() => { });
-  $('#b-stampa').addEventListener('click', async () => {
-    const carte = conNomi(S.giocatori).flatMap(g => g.cartelle.map(c => ({ numero: c, nome: g.nome, righe: M.cartella(S.codice, c) })));
+  $('#b-stampa').addEventListener('click', () => stampa(conNomi(S.giocatori).flatMap(g => g.cartelle.map(c => [c, g.nome]))));
+  $('#b-stampa-tutte').addEventListener('click', () => stampa(Array.from({ length: S.mazzo }, (_, i) => [i + 1, ''])));
+  async function stampa(quali) {
+    const carte = quali.map(([c, nome]) => ({ numero: c, nome, righe: M.cartella(S.codice, c) }));
     const dati = cartellePdf(S.codice, carte), nome = `cartelle-tombola-${S.codice}.pdf`;
     if (scarica) { try { await scarica.save({ filename: nome, data: new Blob([dati], { type: 'application/pdf' }) }); } catch (e) { if (e?.code !== 'declined') avviso('Da qui il PDF non si riesce a salvare. Prova ad aprire la pagina dal browser.'); } return; }
     if (window.claude) return avviso('Da qui il PDF non si riesce a salvare. Prova ad aprire la pagina dal browser.');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([dati], { type: 'application/pdf' })); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
-  });
+  }
 
   /* ---------- far entrare gli altri ---------- */
   let accesso;                      // chi può aprire la pagina, se si sa: owner, users, org, public
@@ -423,14 +542,14 @@
     $('#i-titolo').textContent = 'Fai entrare gli altri';
     let h = '';
     if (!Incontro.pagina()) h = '<p style="margin-top:8px">Il link compare quando la pagina è pubblicata.</p>';
-    else if (uno && !gente.length) h = '<p style="margin-top:8px">Prima aggiungi chi gioca: a ogni nome corrisponde un link con le sue cartelle.</p>';
+    else if (uno && !gente.length) h = '<p style="margin-top:8px">Prima scegli le cartelle per chi gioca: a ogni nome corrisponde un link con le sue.</p>';
     else {
       const g = uno && (gente.find(x => x.id === invitato) || gente.at(-1)), l = link(g ? g.cartelle : null);
       invitato = g ? g.id : '';
-      const testo = uno ? `Tombola! Codice partita ${S.codice}. Ognuno apre il suo link:\n` + gente.map(x => `${x.nome}: ${link(x.cartelle)}`).join('\n') : `Tombola! Apri il link e scrivi il tuo nome: ${l}`;
+      const testo = uno ? `Tombola! Codice partita ${S.codice}. Ognuno apre il suo link:\n` + gente.map(x => `${x.nome}: ${link(x.cartelle)}`).join('\n') : `Tombola! Apri il link, scrivi il tuo nome e scegli le cartelle: ${l}`;
       if (window.claude && accesso !== 'public') h += `<p class="avviso">${accesso ? 'Per ora la pagina non è aperta a tutti.' : 'Controlla che la pagina sia condivisa.'} Premi Condividi e scegli chiunque abbia il link, altrimenti agli altri non si apre.${apriCondividi ? '<br><button class="tasto" id="i-apri" style="margin-top:10px;width:100%">Condividi</button>' : ''}</p>`;
       if (uno) h += `<div class="scelte-riga" id="i-chi" style="margin-top:12px">${gente.map(x => `<label><input type="radio" name="chi" id="i-${x.id}" value="${x.id}" ${x.id === invitato ? 'checked' : ''}><span>${esc(x.nome)}</span></label>`).join('')}</div>`;
-      h += qr(l) + `<p style="text-align:center">${uno ? `${esc(g.nome)} inquadra questo con la fotocamera e trova ${plurale(g.cartelle.length, 'la cartella', 'le cartelle')} ${elenco(g.cartelle.map(String))}.` : `Inquadrate questo con la fotocamera, oppure aprite la pagina e mettete il codice <b>${S.codice}</b>.`}</p>`;
+      h += qr(l) + `<p style="text-align:center">${uno ? `${esc(g.nome)} inquadra questo con la fotocamera e trova ${plurale(g.cartelle.length, 'la cartella', 'le cartelle')} ${elenco(g.cartelle.map(String))}.` : `Inquadrate questo con la fotocamera, scrivete il nome e scegliete le cartelle. Oppure aprite la pagina e mettete il codice <b>${S.codice}</b>.`}</p>`;
       h += `<div class="tasti"><a class="tasto blu" href="https://wa.me/?text=${encodeURIComponent(testo)}" target="_blank" rel="noopener">${icona('messaggio')}Su WhatsApp</a><button class="tasto chiaro" id="i-copia">${icona('copia')}Copia link</button></div><p class="collegamento" id="i-link" hidden>${esc(l)}</p>`;
       if (uno) h += `<p style="margin-top:12px;font-size:15.5px;line-height:1.3">Chi ha un account Claude vede anche i numeri in diretta. Gli altri ascoltano e coprono da sé, come alla tombola vera.</p>`;
     }
@@ -452,6 +571,7 @@
     const host = ruolo === 'host', f = $('#f-opzioni'), via = host && S.estratti.length && !finita();
     const gruppo = (nome, titolo, voci, val) => `<fieldset class="gruppo"><legend>${titolo}</legend><div class="scelte-riga">${voci.map(([v, t]) => `<label><input type="radio" name="${nome}" id="o-${nome}-${v}" value="${v}" ${String(val) === String(v) ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>`;
     f.innerHTML = '<h2>Opzioni</h2>'
+      + (!host && Q.diretta ? `<fieldset class="gruppo"><legend><label for="o-nome">Il tuo nome</label></legend><input id="o-nome" class="campo" maxlength="16" autocomplete="off" enterkeyhint="done" value="${esc(Q.nome)}"></fieldset>` : '')
       + (host ? gruppo('voce', 'Chi chiama i numeri', [['nicola', 'Nicola'], ['sara', 'Sara'], ['muta', 'Nessuna voce']], O.voce)
         + gruppo('auto', 'Estrazione automatica', [[0, 'Spenta'], [7, 'Ogni 7 s'], [11, 'Ogni 11 s']], O.auto) : '')
       + gruppo('segno', 'Con cosa si coprono i numeri', [['finestra', 'Finestrelle'], ['fagioli', 'Fagioli'], ['mandarino', 'Bucce']], O.segno)
@@ -463,6 +583,7 @@
     const { name, id, value, checked } = e.target;
     if (name === 'voce') { O.voce = value; aggiornaVoce(); if (value !== 'muta') { audio(); parla(48, 'Quarantotto'); } }
     if (name === 'auto') { O.auto = +value; ferma(); }
+    if (id === 'o-nome') { const x = Incontro.nome(value); if (x) { Q.nome = x; via?.entra(x); salva(); } }
     if (name === 'segno') O.segno = value;
     if (id === 'o-suoni') { O.suoni = checked; if (checked) suona('tac'); }
     if (id === 'o-tombolino') { S.tombolino = checked; salva(); trasmetti(); }
@@ -473,18 +594,14 @@
 
   /* ---------- partita nuova ---------- */
   function apriNuova() {
-    const altri = Incontro.puoEntrare ? collegati.size > 0 : false;
-    $('#n-testo').textContent = S.estratti.length && !finita() ? 'La partita in corso si chiude qui.' : 'Tornano tutti i numeri nel panariello.';
-    $('#n-testo').textContent += altri ? ' I telefoni collegati si aggiornano da soli.' : ' Con le cartelle nuove cambia anche il codice: i link vanno rimandati e la carta ristampata.';
+    $('#n-testo').textContent = (inCorso() ? 'La partita in corso si chiude qui. ' : '') + 'Ognuno tiene le sue cartelle, oppure si rimettono tutte sul tavolo e si riscelgono.';
     $('#d-nuova').showModal();
   }
-  function ricomincia(altre) {
+  function ricomincia(daCapo) {
     ferma();
-    const vecchio = S.codice;
-    S.giocatori.forEach(g => { if (g.attesa) { const n = g.attesa; delete g.attesa; for (let i = 0; i < n; i++) g.cartelle.push(M.libera(S.giocatori)); } });
+    S.giocatori.forEach(g => { delete g.attesa; if (daCapo) g.cartelle = []; });
     Object.assign(S, { id: nuovoId(), estratti: [], premi: {}, segni: {} });
-    if (altre) { S.codice = nuovoCodice(); if (via) { via.manda({ ...pacco(), codice: vecchio, vai: S.codice }); const v = via; setTimeout(() => v.chiudi(), 1500); via = null; } apriRete(); }
-    salva(); trasmetti(); $('#d-nuova').close(); vai('tabellone'); etichetta();
+    salva(); trasmetti(); $('#d-nuova').close(); vai(S.giocatori.some(g => !g.cartelle.length) ? 'giocatori' : 'tabellone'); etichetta();
   }
   $('#n-stesse').addEventListener('click', () => ricomincia(false));
   $('#n-altre').addEventListener('click', () => ricomincia(true));
@@ -492,7 +609,7 @@
   $('#b-casa').addEventListener('click', () => { ferma(); via?.chiudi(); via = null; try { if (location.hash) history.replaceState(null, '', location.pathname + location.search); } catch { } casa(); });
 
   /* ---------- rete ---------- */
-  const pacco = () => ({ v: 1, id: S.id, codice: S.codice, estratti: S.estratti, premi: S.premi, giocatori: conNomi(S.giocatori).map(({ id, nome, cartelle, dev, attesa }) => ({ id, nome, cartelle, dev: dev || '', attesa: attesa || 0 })), posta: S.posta, unita: S.unita, tombolino: S.tombolino, fine: finita(), vai: '', t: Date.now() });
+  const pacco = () => ({ v: 2, id: S.id, codice: S.codice, mazzo: S.mazzo, estratti: S.estratti, premi: S.premi, giocatori: conNomi(S.giocatori).map(({ id, nome, cartelle, dev, attesa, n }) => ({ id, nome, cartelle, dev: dev || '', attesa: !!attesa, n: n || 0 })), posta: S.posta, unita: S.unita, tombolino: S.tombolino, fine: finita(), t: Date.now() });
   function trasmetti() { if (ruolo === 'host' && via) via.manda(pacco()); }
   let presto = 0; const trasmettiPresto = () => { clearTimeout(presto); presto = setTimeout(trasmetti, 500); };
   function apriRete() {
@@ -501,15 +618,29 @@
     via = Incontro.via.tengo(S.codice, {
       rete: si => { inRete = si; statoRete(); },
       collegati: chi => { collegati = chi; statoRete(); if (vista === 'giocatori') disegnaGiocatori(); },
-      entra: ({ dev, nome, quante }) => {
+      entra: ({ dev, nome }) => {
         if (!dev) return;
-        const c = S.giocatori.find(g => g.dev === dev), incorso = S.estratti.length && !finita();
-        if (c) { c.nome = nome || c.nome; if (!incorso && c.cartelle.length !== quante) { while (c.cartelle.length > quante) c.cartelle.pop(); while (c.cartelle.length < quante) c.cartelle.push(M.libera(S.giocatori)); } }
-        else { if (S.giocatori.length >= 60) return; aggiungi({ dev, nome, quante }); avviso(`${nome || 'Un giocatore'} ${incorso ? 'entra dalla prossima' : 'è a tavola'}`); }
-        salva(); trasmetti(); if (vista === 'giocatori') disegnaGiocatori(); if (vista === 'tabellone') premi();
+        let g = S.giocatori.find(x => x.dev === dev);
+        if (g) g.nome = nome || g.nome;
+        else { if (S.giocatori.length >= 60) return; g = aggiungi({ dev, nome }); avviso(`${nome || 'Un giocatore'} ${g.attesa ? 'entra dalla prossima' : 'è a tavola'}`); }
+        cambiato();
+      },
+      scelta: ({ dev, n, cartelle }) => {
+        const g = S.giocatori.find(x => x.dev === dev);
+        if (g && n > (g.n || 0)) {
+          g.n = n;
+          if (!S.estratti.length && !g.attesa) { g.cartelle = M.concedi(S.giocatori, g.id, cartelle, S.mazzo); S.mazzo = M.allarga(S.giocatori, S.mazzo); }
+        }
+        cambiato();
       }
     });
     trasmetti();
+  }
+  function cambiato() {
+    salva(); trasmetti();
+    if (vista === 'giocatori') disegnaGiocatori();
+    if (vista === 'scegli') aggiornaScelta();
+    if (vista === 'cartelle' && !S.estratti.length) disegnaCarte(); else premi();
   }
   function statoRete() {
     const s = $('#stato'), n = collegati.size;
@@ -525,16 +656,25 @@
     via = Incontro.via.seguo(Q.codice, { rete: si => { inRete = si; document.body.classList.toggle('vivo', !!Q.stato); statoRete(); }, stato: arriva });
   }
   function arriva(d) {
-    if (d.vai && d.vai !== Q.codice) { Q.codice = d.vai; Q.segni = {}; Q.id = ''; salva(); segui(); if (vista !== 'entra') vai('cartelle'); return; }
     const prima = Q.stato, primaVolta = !prima, nuova = Q.id && Q.id !== d.id, n = d.estratti.at(-1);
     if (nuova) { Q.segni = {}; if ($('#d-vince').open) $('#d-vince').close(); }
     Q.id = d.id; Q.stato = { ...d, codice: Q.codice };
-    const io = d.giocatori.find(g => g.dev === Incontro.uid);
-    if (Q.diretta && io) { Q.mie = io.cartelle; Q.nome = io.nome; Q.inAttesa = !!io.attesa; Q.entrando?.(true); } else if (Q.diretta && !Q.entrando) { Q.mie = []; Q.inAttesa = false; }
+    const g = io();
+    if (Q.diretta && g) {
+      Q.mie = g.cartelle; Q.nome = g.nome; Q.inAttesa = g.attesa;
+      if (volute && g.n >= chiesto) {
+        const no = volute.filter(c => !g.cartelle.includes(c)), di = no.length && d.giocatori.find(x => x.cartelle.includes(no[0]));
+        volute = null; clearTimeout(ritenta);
+        if (no.length) avviso(di ? `La ${no[0]} l’ha presa prima ${di.nome}` : `La ${no[0]} non si può prendere`);
+      }
+      Q.entrando?.(true);
+    } else if (Q.diretta && !Q.entrando) { Q.mie = []; Q.inAttesa = false; volute = null; }
     document.body.classList.add('vivo'); statoRete(); salva();
     if (vista === 'entra') return;
+    if (vista === 'scegli') { if (n || !g) vai('cartelle'); else aggiornaScelta(); return; }
+    if (vista === 'cartelle' && Q.diretta && g && !n && !Q.mie.length && !Q.inAttesa && (nuova || primaVolta)) return vai('scegli');
     const uscito = !primaVolta && n && prima.estratti.at(-1) !== n;
-    if (vista === 'cartelle') { if (primaVolta || nuova || !uscito) disegnaCarte(); else { pannello(); if (O.soleOspite) copri(n); } }
+    if (vista === 'cartelle') { if (primaVolta || nuova || !uscito) disegnaCarte(); else { pannello(); premi(); if (O.soleOspite) copri(n); } }
     if (vista === 'tabellone') { chiamata(uscito); griglia(uscito ? n : 0); premi(); }
     const vinti = primaVolta || nuova ? [] : Object.keys(d.premi).filter(k => !prima.premi[k]);
     if (vinti.length) setTimeout(() => { if (Q?.stato?.premi[vinti.at(-1)]) festa(vinti.at(-1), Q.stato, d.giocatori); }, 1900);
@@ -545,21 +685,19 @@
     document.body.classList.add('ospite');
     $('#e-codice').value = codice; $('#e-nome').value = Q.nome || ''; $('#e-errore').hidden = true;
     modoEntra(Incontro.puoEntrare);
-    $('#e-meno').innerHTML = icona('meno'); $('#e-piu').innerHTML = icona('piu');
-    numeriEntra(); vai('entra');
+    aggiornaVoce(); numeriEntra(); vai('entra');
   }
   /* col nome si entra in diretta; coi numeri si gioca anche se la rete non c'è */
   function modoEntra(diretto) {
     $('#e-diretto').hidden = !diretto; $('#e-mano').hidden = diretto; $('#e-cambia').hidden = !Incontro.puoEntrare;
-    $('#e-cambia').textContent = diretto ? 'Ho già i numeri delle cartelle' : 'Scrivo il nome, li chiedo al tabellone';
+    $('#e-cambia').textContent = diretto ? 'Ho già i numeri delle cartelle' : 'Scrivo il nome e le scelgo dal mazzo';
+    $('#e-vai').textContent = diretto ? 'Scegli le cartelle' : 'Entra';
     $('#e-nota').textContent = diretto ? 'Il codice lo trovi sul telefono di chi tiene il tabellone.' : 'Codice e numeri te li dice chi tiene il tabellone.';
   }
   $('#e-cambia').addEventListener('click', () => { errore(''); modoEntra($('#e-diretto').hidden); });
   function numeriEntra() { $('#e-numeri').innerHTML = Array.from({ length: altre }, (_, i) => `<button type="button" data-c="${i + 1}" aria-pressed="${Q.mie.includes(i + 1)}">${i + 1}</button>`).join(''); }
   $('#e-altre').addEventListener('click', () => { altre += 24; numeriEntra(); });
   $('#e-numeri').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const c = +b.dataset.c, v = new Set(Q.mie); v.has(c) ? v.delete(c) : v.add(c); Q.mie = [...v].sort((a, b) => a - b); b.setAttribute('aria-pressed', v.has(c)); });
-  $('#e-meno').addEventListener('click', () => { const b = $('#e-quante'); b.textContent = Math.max(1, +b.textContent - 1); });
-  $('#e-piu').addEventListener('click', () => { const b = $('#e-quante'); b.textContent = Math.min(6, +b.textContent + 1); });
   $('#e-codice').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
   const errore = t => { $('#e-errore').textContent = t; $('#e-errore').hidden = !t; };
   $('#f-entra').addEventListener('submit', async e => {
@@ -569,6 +707,7 @@
     audio();
     const diretto = !$('#e-diretto').hidden;
     if (!diretto && !Q.mie.length) return errore('Tocca almeno un numero di cartella.');
+    if (diretto && !Incontro.nome($('#e-nome').value)) { $('#e-nome').focus(); return errore('Scrivi il tuo nome: compare a tutti quando vinci.'); }
     if (codice !== Q.codice) { Q.segni = {}; Q.id = ''; }
     Q.codice = codice; Q.diretta = diretto; document.activeElement?.blur?.();
     segui();
@@ -576,13 +715,12 @@
       Q.nome = Incontro.nome($('#e-nome').value); Q.mie = [];
       const b = $('#e-vai'); b.disabled = true; b.textContent = 'Busco il tabellone…';
       const ok = await new Promise(r => {
-        Q.entrando = r; const chiedi = () => via?.entra(Q.nome, +$('#e-quante').textContent);
-        const t = setInterval(chiedi, 1200); setTimeout(() => r(false), 9000); Q.basta = () => clearInterval(t);
+        Q.entrando = r; const t = setInterval(() => via?.entra(Q.nome), 1000); setTimeout(() => r(false), 9000); Q.basta = () => clearInterval(t);
       });
-      Q.basta(); delete Q.basta; delete Q.entrando; b.disabled = false; b.textContent = 'Entra';
+      Q.basta(); delete Q.basta; delete Q.entrando; b.disabled = false; b.textContent = 'Scegli le cartelle';
       if (!ok) { via?.chiudi(); via = null; return errore(`Nessun tabellone risponde al codice ${codice}. Controlla il codice e che il telefono col tabellone sia acceso sulla partita.`); }
     }
-    salva(); vai('cartelle');
+    salva(); vai(diretto && !Q.mie.length && !Q.inAttesa && !Q.stato.estratti.length ? 'scegli' : 'cartelle');
   });
 
   /* ---------- finestre ---------- */
@@ -621,8 +759,8 @@
     });
   }
   function tengo(p) {
-    const nuova = !p; S = p || partitaNuova(); S.segni ||= {}; ruolo = 'host';
-    if (nuova && !Incontro.puoEntrare) S.giocatori.push({ id: 'b', nome: '', cartelle: [3, 4] });
+    const nuova = !p; S = p || partitaNuova(); S.segni ||= {}; S.mazzo = M.allarga(S.giocatori, Math.max(S.mazzo || 0, M.MAZZO)); ruolo = 'host';
+    if (nuova && !Incontro.puoEntrare) S.giocatori.push({ id: 'b', nome: '', cartelle: [] });
     document.body.classList.remove('ospite', 'vivo'); aggiornaVoce(); etichetta(); apriRete();
     vai(S.estratti.length ? 'tabellone' : 'giocatori'); if (O.voce !== 'muta') prepara(O.voce);
   }
@@ -664,5 +802,5 @@
   };
   window.claude?.hot?.snapshot?.(() => ({ ruolo, S, Q: Q && { codice: Q.codice, mie: Q.mie, segni: Q.segni, nome: Q.nome, diretta: Q.diretta, id: Q.id } }));
   window.claude?.hot?.ready ? window.claude.hot.ready(parti) : parti(window.claude?.hot?.data ?? {});
-  if (window.PROVA) window.PROVA({ get S() { return S; }, get Q() { return Q; }, get O() { return O; }, get ruolo() { return ruolo; }, get via() { return via; }, get collegati() { return collegati; }, pesca, festa, conNomi, vai, tengo, ospite });
+  if (window.PROVA) window.PROVA({ get S() { return S; }, get Q() { return Q; }, get O() { return O; }, get ruolo() { return ruolo; }, get via() { return via; }, get collegati() { return collegati; }, pesca, festa, conNomi, vai, tengo, ospite, suono, conti });
 }

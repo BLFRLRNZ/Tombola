@@ -46,7 +46,7 @@ button:disabled{cursor:default}
 .tasto:disabled{opacity:.55}
 .tondo{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(80,4,18,.42)}
 main{max-width:1240px;margin:auto;padding:0 max(14px,3vw) 150px}
-section[data-vista]{display:none}body[data-vista=casa] #casa,body[data-vista=entra] #entra,body[data-vista=tabellone] #tabellone,body[data-vista=cartelle] #cartelle,body[data-vista=giocatori] #giocatori,body[data-vista=opzioni] #opzioni{display:block}
+section[data-vista]{display:none}body[data-vista=casa] #casa,body[data-vista=entra] #entra,body[data-vista=tabellone] #tabellone,body[data-vista=cartelle] #cartelle,body[data-vista=giocatori] #giocatori,body[data-vista=scegli] #scegli,body[data-vista=opzioni] #opzioni{display:block}
 
 /* testata: il titolo è fatto coi gettoni */
 .testata{max-width:1240px;margin:auto;padding:8px max(14px,3vw) 8px;display:flex;align-items:center;gap:8px;min-height:56px}
@@ -107,11 +107,11 @@ body[data-vista=casa] .testata{display:none}
 #chiamata.attesa{grid-template-areas:"num nomi nomi" "num nomi nomi"}#chiamata.attesa #c-fig,#chiamata.attesa #c-prima{display:none}#chiamata.attesa #c-nomi{align-self:center}#chiamata.attesa #c-nomi strong{white-space:normal;font-size:23px}
 .arriva #c-num{animation:arriva .34s cubic-bezier(.2,1.6,.4,1)}.arriva #c-fig{animation:stampa .42s cubic-bezier(.2,1.3,.4,1)}
 @keyframes arriva{from{transform:scale(1.35)}}@keyframes stampa{from{transform:scale(1.5) rotate(-9deg);opacity:0}}
-#premi{display:grid;grid-template-columns:repeat(var(--quanti,5),minmax(0,1fr));gap:6px}
-#premi li{background:rgba(95,5,20,.5);border-radius:9px;padding:5px 3px 5px;text-align:center;line-height:1.12;font-size:14px;border:1.5px dashed rgba(255,255,255,.42)}
-#premi b{display:block;font-weight:800}#premi span{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ul.premi{display:grid;grid-template-columns:repeat(var(--quanti,5),minmax(0,1fr));gap:6px}
+ul.premi li{background:rgba(95,5,20,.5);border-radius:9px;padding:5px 3px 5px;text-align:center;line-height:1.12;font-size:14px;border:1.5px dashed rgba(255,255,255,.42)}
+ul.premi b{display:block;font-weight:800}ul.premi span{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:859px)and (max-height:700px){#chiamata{--lato:74px;min-height:140px;gap:4px 10px;padding:11px 12px 10px 16px}#c-prima .gettone{--g:27px}#c-prima{gap:4px}.casella{aspect-ratio:1/.8}.testata{padding-block:4px;min-height:48px}.tavola,.tavola .lato{gap:8px}}
-#premi .ora{border-style:solid;border-color:#fff}#premi .preso{background:var(--mandarino);color:#3a0710;border-color:var(--mandarino)}
+ul.premi .ora{border-style:solid;border-color:#fff}ul.premi .preso{background:var(--mandarino);color:#3a0710;border-color:var(--mandarino)}
 #griglia{display:grid;container-type:inline-size;grid-template-columns:repeat(5,minmax(0,1fr)) 6px repeat(5,minmax(0,1fr));grid-template-rows:repeat(3,auto) 6px repeat(3,auto) 6px repeat(3,auto);padding:9px;gap:2px}
 #griglia .zona{border-radius:7px;background:#eaeefc}#griglia .zona:nth-child(even){background:#ffeed9}
 .casella{position:relative;aspect-ratio:1/.86;display:grid;place-items:center;color:var(--blu);font:400 4.35cqw/1 var(--titolo);border-radius:6px}
@@ -124,9 +124,9 @@ body[data-vista=casa] .testata{display:none}
 @media(min-width:860px){.tavola{grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:22px;align-items:start}.tavola .lato{display:grid;gap:16px;position:sticky;top:12px}#griglia{padding:14px;max-width:calc((100vh - 165px)*1.07);width:100%;justify-self:center}
 #chiamata{grid-template-columns:auto 1fr;grid-template-areas:"num fig" "nomi nomi" "prima prima";padding:24px 24px 20px;gap:12px}#chiamata{--lato:150px}#c-nomi strong{font-size:min(33px,calc(150cqw/var(--lettere,16)))}#c-nomi span{font-size:21px}
 #c-prima{flex-direction:row;justify-content:flex-start;border:0;border-top:1.5px dashed var(--riga);padding:12px 0 0}#c-prima .gettone{--g:46px}
-#premi{grid-template-columns:1fr;gap:7px}#premi li{display:flex;justify-content:space-between;gap:10px;padding:8px 14px;font-size:18px}#premi span{font-size:18px}}
-@media(min-width:1500px)and (min-height:820px){main,.testata{max-width:1760px}.tavola{grid-template-columns:minmax(400px,33vw) minmax(0,1fr);gap:40px}#chiamata{--lato:min(15vw,27vh);padding:34px 36px 26px;gap:16px}#c-nomi strong{font-size:min(56px,calc(150cqw/var(--lettere,16)))}#c-nomi span{font-size:30px}#c-prima .gettone{--g:64px}#premi{gap:10px}#premi li{padding:11px 22px;font-size:27px}#premi span{font-size:27px}#chiamata.attesa #c-nomi strong{font-size:40px}}
-@media(min-width:860px)and (max-height:760px){#chiamata{padding:16px 20px;--lato:108px}#c-nomi strong{font-size:min(26px,calc(150cqw/var(--lettere,16)))}#premi li{padding:5px 14px;font-size:16px}#premi span{font-size:16px}}
+ul.premi{grid-template-columns:1fr;gap:7px}ul.premi li{display:flex;justify-content:space-between;gap:10px;padding:8px 14px;font-size:18px}ul.premi span{font-size:18px}}
+@media(min-width:1500px)and (min-height:820px){main,.testata{max-width:1760px}.tavola{grid-template-columns:minmax(400px,33vw) minmax(0,1fr);gap:40px}#chiamata{--lato:min(15vw,27vh);padding:34px 36px 26px;gap:16px}#c-nomi strong{font-size:min(56px,calc(150cqw/var(--lettere,16)))}#c-nomi span{font-size:30px}#c-prima .gettone{--g:64px}ul.premi{gap:10px}ul.premi li{padding:11px 22px;font-size:27px}ul.premi span{font-size:27px}#chiamata.attesa #c-nomi strong{font-size:40px}}
+@media(min-width:860px)and (max-height:760px){#chiamata{padding:16px 20px;--lato:108px}#c-nomi strong{font-size:min(26px,calc(150cqw/var(--lettere,16)))}ul.premi li{padding:5px 14px;font-size:16px}ul.premi span{font-size:16px}}
 </style>
 <section id="tabellone" data-vista>
   <div class="tavola">
@@ -137,7 +137,7 @@ body[data-vista=casa] .testata{display:none}
         <p id="c-nomi"><strong></strong><span></span></p>
         <ol id="c-prima" aria-label="Usciti prima"></ol>
       </div>
-      <ul id="premi" aria-label="Premi"></ul>
+      <ul class="premi" id="premi" aria-label="Premi"></ul>
     </div>
     <div class="carta" id="griglia" role="group" aria-label="Tabellone dei 90 numeri"></div>
   </div>
@@ -145,6 +145,7 @@ body[data-vista=casa] .testata{display:none}
 
 <style>
 /* cartelle */
+ul.premi.in-riga{margin-bottom:12px}@media(min-width:860px){ul.premi.in-riga{grid-template-columns:repeat(var(--quanti,5),minmax(0,1fr))}}
 .riga-alta{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:6px 0 14px}.riga-alta h2{margin-inline-end:auto}
 .levetta{display:inline-flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;line-height:1.2}.levetta input{appearance:none;-webkit-appearance:none;margin:0;width:52px;height:30px;border-radius:15px;background:rgba(70,4,16,.55);position:relative;flex:none;cursor:pointer;transition:background .15s}
 .levetta input::before{content:"";position:absolute;width:24px;height:24px;border-radius:50%;left:3px;top:3px;background:var(--legno);transition:transform .15s}.levetta input:checked{background:var(--mandarino)}.levetta input:checked::before{transform:translateX(22px)}
@@ -169,6 +170,7 @@ body[data-vista=casa] .testata{display:none}
 </style>
 <section id="cartelle" data-vista>
   <div class="carta" id="ospite" hidden></div>
+  <ul class="premi in-riga" id="premi-carte" aria-label="Premi"></ul>
   <div class="riga-alta"><h2 id="t-cartelle">Cartelle</h2><label class="levetta"><input type="checkbox" id="o-sole"><span>Si coprono da sole</span></label></div>
   <div class="filtri" id="filtri" role="group" aria-label="Di chi"></div>
   <div id="carte"></div>
@@ -179,45 +181,81 @@ body[data-vista=casa] .testata{display:none}
 /* giocatori */
 .foglio{padding:18px 16px 20px}.foglio h2,.foglio h3{color:var(--blu)}.foglio>p{margin-top:6px}
 .due,.due>div:not(.foglio){display:grid;gap:18px}@media(min-width:860px){.due{grid-template-columns:1.1fr 1fr;align-items:start}}
-#lista{margin:12px 0 14px;display:grid}
-#lista li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 8px;align-items:center;padding:9px 0;border-bottom:1.5px dashed var(--riga)}
-#lista input{width:100%;min-height:44px;border:0;border-radius:9px;background:#eef1fc;padding:4px 12px;font-weight:700;font-size:18px}
-#lista small{grid-column:1/-1;font-size:14.5px;color:#43508c;padding-inline-start:12px;line-height:1.2}
+#lista{margin:6px 0 14px;display:grid}
+#lista li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 8px;align-items:center;padding:10px 0;border-bottom:1.5px dashed var(--riga)}
+#lista input{width:100%;min-height:46px;border:0;border-radius:9px;background:#eef1fc;padding:4px 12px;font-weight:700;font-size:18px}
+#lista small{grid-column:1/-1;font-size:15px;color:#43508c;padding-inline-start:12px;line-height:1.25}
+#lista .scegli{min-height:46px;padding:6px 14px;font-size:17px;box-shadow:none;background:#eef1fc;color:var(--blu)}#lista .scegli.manca{background:var(--mandarino);color:#3a0710}
 .conta{display:flex;align-items:center;background:#eef1fc;border-radius:22px}.conta button{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--blu)}.conta b{min-width:22px;text-align:center;font:400 19px/1 var(--titolo)}
-.conta button:disabled{opacity:.3}
-.piccolo{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--blu)}
-.posta{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:10px 0 14px}.posta input{width:84px}.posta input,.posta select{min-height:44px;border:0;border-radius:9px;background:#eef1fc;padding:4px 12px;font-weight:700}
-#barre{display:grid;gap:7px}#barre li{display:grid;grid-template-columns:84px minmax(0,1fr) 78px;gap:10px;align-items:center}#barre i{display:block;height:20px;border-radius:4px;background:var(--blu);min-width:3px}#barre .top i{background:var(--mandarino)}#barre b{text-align:end;font-weight:800}
+.piccolo{width:40px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--blu)}
+.posta{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:10px}.posta input{width:92px}.posta input,.posta select{min-height:44px;border:0;border-radius:9px;background:#eef1fc;padding:4px 12px;font-weight:700}
+#prezzi{margin-top:12px;flex-wrap:nowrap}#prezzi label{flex:1 1 0}#prezzi span{padding-inline:4px}
+.ingresso{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:12px 0 4px}.ingresso .tasto{flex:1 1 170px}.ingresso p{display:flex;align-items:center;gap:10px;line-height:1.1}
+.piatto{font:400 clamp(44px,13vw,58px)/1 var(--titolo);color:var(--timbro);margin-top:8px}
+#barre{display:grid;gap:7px;margin-top:14px}#barre li{display:grid;grid-template-columns:84px minmax(0,1fr) 84px;gap:10px;align-items:center}#barre i{display:block;height:20px;border-radius:4px;background:var(--blu);min-width:3px}#barre .top i{background:var(--mandarino)}#barre b{text-align:end;font-weight:800}
 .tasti{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.tasti .tasto{flex:1 1 150px}
 .codice{font:400 34px/1 var(--titolo);color:var(--timbro);letter-spacing:.04em}
 .avviso{background:#ffeed9;border-radius:10px;padding:10px 12px;margin-top:12px;line-height:1.3}
 </style>
 <section id="giocatori" data-vista>
   <div class="due">
-    <div class="carta foglio">
-      <h2>Chi gioca?</h2>
-      <p id="nota-lista"></p>
-      <ol id="lista"></ol>
-      <button class="tasto chiaro" id="b-aggiungi" style="width:100%"></button>
-    </div>
     <div>
       <div class="carta foglio">
-        <h3>Gli altri telefoni</h3>
-        <p id="nota-telefoni"></p>
-        <p style="margin-top:12px;display:flex;align-items:center;gap:14px"><span>Codice partita</span><b class="codice" id="codice"></b></p>
-        <div class="tasti"><button class="tasto blu" id="b-invita"></button><button class="tasto chiaro" id="b-stampa"></button></div>
+        <h3 id="t-prezzo">Quanto costa una cartella?</h3>
+        <div class="scelte-riga" id="prezzi" role="radiogroup" aria-labelledby="t-prezzo"></div>
+        <div class="posta"><label for="posta">oppure</label><input id="posta" inputmode="decimal" autocomplete="off"><select id="unita" aria-label="Si gioca con"><option value="euro">euro</option><option value="fagioli">fagioli</option></select></div>
       </div>
       <div class="carta foglio">
-        <h3>Posta e premi</h3>
-        <div class="posta"><label for="posta">Ogni cartella costa</label><input id="posta" inputmode="decimal" autocomplete="off"><select id="unita" aria-label="Si gioca con"><option value="euro">euro</option><option value="fagioli">fagioli</option></select></div>
+        <h2>Chi gioca?</h2>
+        <p id="nota-lista"></p>
+        <div class="ingresso"><button class="tasto blu" id="b-invita"></button><p><span>Codice</span><b class="codice" id="codice"></b></p></div>
+        <ol id="lista"></ol>
+        <button class="tasto chiaro" id="b-aggiungi" style="width:100%"></button>
+      </div>
+    </div>
+    <div>
+      <div class="carta foglio" id="monte">
+        <h3>Montepremi</h3>
+        <p class="piatto" id="piatto"></p>
+        <p id="nota-piatto" style="margin-top:4px"></p>
         <ol id="barre"></ol>
+        <p id="nota-attesa" class="avviso" hidden></p>
+      </div>
+      <div class="carta foglio">
+        <h3>Cartelle di carta</h3>
+        <p id="nota-carta" style="margin-top:6px"></p>
+        <div class="tasti"><button class="tasto chiaro" id="b-stampa-tutte"></button><button class="tasto chiaro" id="b-stampa"></button></div>
       </div>
     </div>
   </div>
 </section>
 
 <style>
+/* il mazzo sul tavolo */
+#scegli{padding-bottom:10px}
+.cerca{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin:12px 0 16px}
+.cerca label{display:flex;align-items:center;gap:8px;background:var(--carta);color:var(--blu-giu);border-radius:12px;padding:0 6px 0 14px;min-height:48px;line-height:1.1;box-shadow:0 4px 0 var(--ombra)}.cerca input{flex:1;min-width:48px;border:0;background:#eef1fc;border-radius:8px;min-height:38px;text-align:center;font:400 20px/1 var(--titolo);color:var(--timbro)}
+#mazzo{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
+.posa{display:block;width:100%;text-align:start;transition:transform .12s}.posa .n,.posa .v{aspect-ratio:1/.94}.posa:active{transform:scale(.985)}
+.posa header em{font-weight:800;border-radius:20px;padding:0 9px;background:rgba(0,0,0,.22)}
+.posa.mia{--tinta:var(--mandarino)!important;box-shadow:0 0 0 4px var(--mandarino),0 8px 0 2px var(--ombra)}.posa.mia header{color:#3a0710}.posa.mia header em{background:#3a0710;color:#fff}#cerca::placeholder{color:#a9b3da}
+.posa.presa{opacity:.36;box-shadow:none}.posa.aspetta{animation:aspetta .7s ease-in-out infinite alternate}@keyframes aspetta{to{opacity:.6}}
+.posa .n.ecco{background:var(--mandarino);color:#3a0710}
+#conto{position:fixed;inset:auto 0 0;z-index:6;background:linear-gradient(#98112a,#7d0b1d);box-shadow:0 -6px 18px rgba(50,0,12,.35)}#conto>div{max-width:1240px;margin:auto;display:flex;align-items:center;gap:14px;padding:12px max(14px,3vw) 14px}
+#conto p{margin-inline-end:auto;line-height:1.2}#conto strong{display:block;font:400 21px/1.1 var(--titolo)}#conto .tasto{min-width:128px}
+body:not([data-vista=scegli]) #conto,body[data-vista=scegli] #barra{display:none}body[data-vista=scegli] main{padding-bottom:104px}
+</style>
+<section id="scegli" data-vista>
+  <h2 id="t-scegli"></h2>
+  <p id="nota-scegli" style="margin-top:6px"></p>
+  <div class="cerca"><label><span>Ci voglio il</span><input id="cerca" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="25" aria-label="Cerca le cartelle con un numero"></label><button class="tasto" id="b-caso">A caso</button></div>
+  <div id="mazzo"></div>
+  <p id="cerca-vuoto" class="carta vuoto" hidden></p>
+</section>
+
+<style>
 /* opzioni */
+.campo{width:100%;border:0;border-radius:10px;background:#eef1fc;min-height:48px;padding:4px 14px;font-weight:700;font-size:18px}.gruppo legend+.campo{clear:both;display:block}
 .gruppo{border:0;margin:0;padding:14px 0;border-bottom:1.5px dashed var(--riga)}.gruppo:first-of-type{padding-top:8px}.gruppo:last-of-type{border:0}.gruppo legend{font-weight:800;float:left;width:100%;margin-bottom:8px}
 .scelte-riga{clear:both;display:flex;flex-wrap:wrap;gap:8px}.scelte-riga label{position:relative;flex:1 1 auto}.scelte-riga input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
 .scelte-riga span{display:grid;place-items:center;min-height:46px;padding:6px 14px;border-radius:10px;background:#eef1fc;font-weight:700;text-align:center;line-height:1.15}.scelte-riga input:checked+span{background:var(--blu);color:#fff}.scelte-riga input:focus-visible+span{outline:3px solid var(--mandarino);outline-offset:2px}
@@ -259,7 +297,6 @@ body[data-vista=casa] .testata{display:none}
     <input id="e-codice" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0000">
     <div id="e-diretto" hidden>
       <label for="e-nome">Come ti chiami?</label><input id="e-nome" maxlength="16" autocomplete="off">
-      <p style="display:flex;align-items:center;gap:14px;font-weight:800;margin-bottom:14px"><span style="margin-inline-end:auto">Quante cartelle?</span><span class="conta"><button type="button" id="e-meno" aria-label="Una in meno"></button><b id="e-quante">2</b><button type="button" id="e-piu" aria-label="Una in più"></button></span></p>
     </div>
     <button type="button" class="tasto chiaro" id="e-cambia" style="width:100%;margin-bottom:4px" hidden></button>
     <div id="e-mano">
@@ -294,22 +331,24 @@ dialog{border:0;padding:0;background:none;color:var(--blu-giu);width:min(430px,c
 dialog .foglio{margin:0;overflow:auto;max-height:calc(100vh - 40px)}
 dialog .chiudi{position:absolute;right:8px;top:8px;z-index:2;color:var(--blu)}
 #d-vince .foglio{text-align:center;padding-top:26px}#d-vince .insegna{justify-content:center;margin:0 0 16px;--g:clamp(38px,11vw,54px);flex-wrap:wrap}
-#vincitori{display:grid;gap:12px;margin-bottom:18px}#vincitori .cartella{text-align:start;font-size:21px}#vincitori .somma{font:400 25px/1.1 var(--titolo);color:var(--timbro);display:block;margin-top:8px}
+#v-chi{font:400 24px/1.12 var(--titolo);color:var(--blu);margin-bottom:14px;text-wrap:balance}#v-chi b{display:block;font-weight:400;font-size:clamp(40px,12vw,54px);line-height:1.05;color:var(--timbro);margin-top:3px}#v-poi{margin:-6px 0 14px}#d-vince .mia{background:var(--mandarino)}.mia #v-chi,.mia #v-chi b{color:#3a0710}.mia #v-chi b{font-size:clamp(50px,16vw,70px)}.mia .tasto.forte{background:var(--carta);color:var(--blu-giu);box-shadow:0 4px 0 var(--mandarino-giu)}#vincitori{display:grid;gap:12px;margin-bottom:18px}#vincitori .cartella{text-align:start;font-size:21px}
 #d-vince.apre .foglio{animation:apre .34s cubic-bezier(.2,1.5,.4,1)}@keyframes apre{from{transform:scale(.7);opacity:0}}
 #d-figura .foglio{text-align:center;display:grid;justify-items:center;gap:8px;padding:26px 20px}#d-figura .fig{width:190px;height:190px}#d-figura .gettone{--g:78px}#d-figura strong{font:400 29px/1.1 var(--titolo);color:var(--blu)}
-#d-invita .foglio,#d-nuova .foglio{padding-top:22px}#qr{width:min(250px,70vw);margin:14px auto;display:block}
+#d-invita .foglio,#d-nuova .foglio,#d-via .foglio{padding-top:22px}#qr{width:min(250px,70vw);margin:14px auto;display:block}
 .collegamento{word-break:break-all;font-size:15px;background:#eef1fc;border-radius:10px;padding:9px 12px;line-height:1.3;margin-top:4px;user-select:all}
 </style>
+<div id="conto"><div><p aria-live="polite"><strong id="conto-quante"></strong><span id="conto-soldi"></span></p><button class="tasto forte" id="b-fatto">Fatto</button></div></div>
 <nav id="barra" aria-label="Sezioni"><div>
   <button class="voce" data-vai="tabellone"></button><button class="voce" data-vai="cartelle"></button>
   <button id="pesca" class="invita"><svg aria-hidden="true"><use href="#panariello"/></svg><span></span></button>
   <button class="voce" data-vai="giocatori"></button><button class="voce" data-vai="opzioni"></button>
 </div></nav>
 
-<dialog id="d-vince" aria-labelledby="v-titolo"><div class="carta cornice foglio"><h2 class="insegna" id="v-titolo"></h2><ul id="vincitori"></ul><div class="tasti" id="v-tasti"></div></div></dialog>
+<dialog id="d-vince" aria-labelledby="v-titolo"><div class="carta cornice foglio"><h2 class="insegna" id="v-titolo"></h2><p id="v-chi"></p><p id="v-poi" hidden></p><ul id="vincitori"></ul><div class="tasti" id="v-tasti"></div></div></dialog>
 <dialog id="d-figura" aria-labelledby="f-nome"><div class="carta cornice foglio"></div></dialog>
 <dialog id="d-invita" aria-labelledby="i-titolo"><button class="chiudi piccolo" data-chiudi aria-label="Chiudi"></button><div class="carta foglio"><h2 id="i-titolo"></h2><div id="i-corpo"></div></div></dialog>
-<dialog id="d-nuova" aria-labelledby="n-titolo"><button class="chiudi piccolo" data-chiudi aria-label="Chiudi"></button><div class="carta foglio"><h2 id="n-titolo">Nuova partita</h2><p id="n-testo"></p><div class="tasti"><button class="tasto blu" id="n-stesse">Stesse cartelle</button><button class="tasto chiaro" id="n-altre">Cartelle nuove</button></div></div></dialog>
+<dialog id="d-nuova" aria-labelledby="n-titolo"><button class="chiudi piccolo" data-chiudi aria-label="Chiudi"></button><div class="carta foglio"><h2 id="n-titolo">Nuova partita</h2><p id="n-testo"></p><div class="tasti"><button class="tasto blu" id="n-stesse">Stesse cartelle</button><button class="tasto chiaro" id="n-altre">Si riscelgono</button></div></div></dialog>
+<dialog id="d-via" aria-labelledby="w-titolo"><div class="carta foglio"><h2 id="w-titolo">Manca qualcuno</h2><p id="w-testo" style="margin-top:8px"></p><div class="tasti"><button class="tasto blu" data-chiudi>Aspettiamo</button><button class="tasto chiaro" id="w-via">Comincia lo stesso</button></div></div></dialog>
 <p id="avviso" role="status" hidden></p>
 
 <script src="qrcode.js"></script>
