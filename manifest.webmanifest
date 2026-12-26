@@ -1,0 +1,16 @@
+{
+  "name": "Tombola di Natale",
+  "short_name": "Tombola",
+  "description": "La tombola napoletana con la smorfia illustrata, ognuno dal suo telefono.",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#b3142b",
+  "theme_color": "#8f0e22",
+  "icons": [
+    { "src": "icone/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icone/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icone/512-ritaglio.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
